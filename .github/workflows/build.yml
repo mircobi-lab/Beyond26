@@ -1,0 +1,149 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (macOS)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build-test/_deps
+          key: juce-test-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configura
+        run: cmake -S . -B build-test -G Xcode
+
+      - name: Compila i test
+        run: cmake --build build-test --target Beyond26Tests --config Debug -- -quiet
+
+      - name: Esegui i test
+        run: ctest --test-dir build-test -C Debug --output-on-failure
+
+  app:
+    name: App (macOS Intel x86_64)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-app-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configura (x86_64, macOS 12+)
+        run: >
+          cmake -S . -B build -G Xcode
+          -DCMAKE_OSX_ARCHITECTURES=x86_64
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+
+      - name: Compila l'app
+        run: cmake --build build --target Beyond26 --config Release -- -quiet
+
+      - name: Verifica architettura e icona
+        run: |
+          APP="build/Beyond26_artefacts/Release/Beyond26.app"
+          BIN="$APP/Contents/MacOS/Beyond26"
+          ARCHS=$(lipo -archs "$BIN")
+          echo "Architetture: $ARCHS"
+          test "$ARCHS" = "x86_64"
+          ICNS=$(ls "$APP/Contents/Resources/"*.icns | head -1)
+          test -n "$ICNS"
+          echo "Icona: $(basename "$ICNS")"
+
+      - name: Crea lo zip
+        run: |
+          cd build/Beyond26_artefacts/Release
+          ditto -c -k --keepParent "Beyond26.app" "$GITHUB_WORKSPACE/Beyond26-macOS-Intel.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beyond26-macOS-Intel
+          path: Beyond26-macOS-Intel.zip
+
+  linux:
+    name: App (Linux x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dipendenze di JUCE e libusb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev \
+            libxrandr-dev libxrender-dev libglu1-mesa-dev mesa-common-dev libudev-dev
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-linux-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configura
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compila
+        run: cmake --build build --target Beyond26 Beyond26Tests
+
+      - name: Esegui i test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Crea l'archivio
+        run: |
+          cd build/Beyond26_artefacts/Release
+          tar czf "$GITHUB_WORKSPACE/Beyond26-Linux-x86_64.tar.gz" "Beyond26"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beyond26-Linux-x86_64
+          path: Beyond26-Linux-x86_64.tar.gz
+
+  windows:
+    name: App (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-windows-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configura
+        run: cmake -S . -B build -A x64
+
+      - name: Compila
+        run: cmake --build build --target Beyond26 Beyond26Tests --config Release
+
+      - name: Esegui i test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Crea l'archivio
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build/Beyond26_artefacts/Release/*" -DestinationPath "Beyond26-Windows-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beyond26-Windows-x64
+          path: Beyond26-Windows-x64.zip
