@@ -147,3 +147,34 @@ jobs:
         with:
           name: Beyond26-Windows-x64
           path: Beyond26-Windows-x64.zip
+
+  release:
+    name: Pubblica la release
+    needs: [test, app, linux, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scarica i pacchetti
+        uses: actions/download-artifact@v4
+        with:
+          path: pacchetti
+          merge-multiple: true
+
+      - name: Guarda cosa e' arrivato
+        run: ls -lh pacchetti
+
+      - name: Crea la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTE=docs/note-release.md
+          if [ ! -f "$NOTE" ]; then
+            echo "Manca $NOTE" >&2
+            exit 1
+          fi
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "Beyond26 ${GITHUB_REF_NAME}" \
+            --notes-file "$NOTE" \
+            pacchetti/*
