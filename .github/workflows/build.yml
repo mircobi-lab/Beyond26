@@ -20,29 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test (macOS)
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Cache JUCE
-        uses: actions/cache@v4
-        with:
-          path: build-test/_deps
-          key: juce-test-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
-
-      - name: Configura
-        run: cmake -S . -B build-test -G Xcode
-
-      - name: Compila i test
-        run: cmake --build build-test --target Beyond26Tests --config Debug -- -quiet
-
-      - name: Esegui i test
-        run: ctest --test-dir build-test -C Debug --output-on-failure
-
   app:
-    name: App (macOS Intel x86_64)
+    name: App e test (macOS Intel x86_64)
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -59,8 +38,11 @@ jobs:
           -DCMAKE_OSX_ARCHITECTURES=x86_64
           -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
 
-      - name: Compila l'app
-        run: cmake --build build --target Beyond26 --config Release -- -quiet
+      - name: Compila i test e l'app
+        run: cmake --build build --target Beyond26Tests Beyond26 --config Release -- -quiet
+
+      - name: Esegui i test
+        run: ctest --test-dir build -C Release --output-on-failure
 
       - name: Verifica architettura e icona
         run: |
@@ -155,7 +137,7 @@ jobs:
 
   release:
     name: Pubblica la release
-    needs: [test, app, linux, windows]
+    needs: [app, linux, windows]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.versione != ''
     runs-on: ubuntu-latest
     steps:
