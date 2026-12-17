@@ -23,6 +23,8 @@ jobs:
   app:
     name: App e test (macOS Intel x86_64)
     runs-on: macos-15-intel
+    env:
+      FIRMA: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && secrets.MACOS_CERT_P12 != '' && secrets.APPLE_APP_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -55,15 +57,29 @@ jobs:
           test -n "$ICNS"
           echo "Icona: $(basename "$ICNS")"
 
+      - name: Firma Developer ID e notarizzazione Apple
+        if: env.FIRMA == 'true'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          cd "build/Beyond26_artefacts/Release"
+          bash "$GITHUB_WORKSPACE/.github/firma-mac.sh" "Beyond26" "fun.mbstudio91.beyond26" "0.1.${{ github.run_number }}" "Beyond26.app"
       - name: Crea lo zip
         run: |
           cd build/Beyond26_artefacts/Release
           ditto -c -k --keepParent "Beyond26.app" "$GITHUB_WORKSPACE/Beyond26-macOS-Intel.zip"
+          if [ -f Beyond26-mac.pkg ]; then cp Beyond26-mac.pkg "$GITHUB_WORKSPACE/"; fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: Beyond26-macOS-Intel
-          path: Beyond26-macOS-Intel.zip
+          path: |
+            Beyond26-macOS-Intel.zip
+            Beyond26-mac.pkg
 
   linux:
     name: App (Linux x86_64)

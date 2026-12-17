@@ -13,12 +13,13 @@ Cosa fa ogni tasto sta in `docs/pannello-beyond26.md`.
 
 ## Quale file scaricare
 
-- `Beyond26-macOS-Intel.zip`: Mac con processore Intel, da macOS 12 in su
+- `Beyond26-mac.pkg`: installer per Mac Intel, firmato e notarizzato da Apple. Doppio clic e mette l'app in Applicazioni
+- `Beyond26-macOS-Intel.zip`: la stessa app per Mac con processore Intel, da macOS 12 in su
 - `Beyond26-Windows-x64.zip`: Windows a 64 bit
 - `Beyond26-Linux-x86_64.tar.gz`: Linux a 64 bit
 
-Su Mac, la prima volta: tasto destro sull'app, Apri, e poi Apri di nuovo nella
-finestra che compare. L'app non e' firmata, quindi macOS chiede conferma.
+Se in una release il `.pkg` non c'e', quella versione non e' firmata: su Mac, la prima volta,
+tasto destro sull'app, Apri, e poi Apri di nuovo nella finestra che compare.
 
 ## Come si attacca
 
